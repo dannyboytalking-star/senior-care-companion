@@ -63,9 +63,9 @@ svg.chart{width:100%;height:120px}
 </style>
 </head>
 <body>
-<header><div class="row"><h1>💙 Senior Care Companion</h1><select id="who" aria-label="Choose parent"></select></div></header>
+<header><div class="row"><h1></h1><button id="lang" class="alt sm" aria-label="Language"></button><select id="who" aria-label="Choose parent"></select></div></header>
 <main id="app"></main>
-<p class="disc">This app helps you stay organised. It is not medical advice. In an emergency call 112 (India).<br>Everything is saved only on this device.</p>
+<p class="disc"></p>
 <nav><div class="in" id="nav"></div></nav>
 <dialog id="dlg"></dialog>
 
@@ -73,13 +73,13 @@ svg.chart{width:100%;height:120px}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='scc.v1';
-const blank=()=>({parents:[],cur:null,meds:[],taken:{},vitals:[],visits:[],tasks:[],records:[],calls:{},moods:{},big:false});
+const blank=()=>({parents:[],cur:null,meds:[],taken:{},vitals:[],visits:[],tasks:[],records:[],calls:{},moods:{},big:false,lang:(navigator.language||'').startsWith('hi')?'hi':'en'});
 let S=(()=>{try{return Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return blank()}})();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Could not save: storage is full or blocked.')}};
 const uid=()=>Math.random().toString(36).slice(2,9);
 const z=n=>String(n).padStart(2,'0');
 const dk=(d=new Date())=>d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());
-const fmtD=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})};
+const fmtD=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return d.toLocaleDateString(S.lang==='hi'?'hi-IN':'en-IN',{weekday:'short',day:'numeric',month:'short'})};
 const daysBetween=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);
 const digits=s=>String(s||'').replace(/[^\d+]/g,'');
 let view='today', histOpen=false;
@@ -98,7 +98,7 @@ function openForm(title,fields,init,onSave){
   const d=$('#dlg');
   d.innerHTML=`<form method="dialog" id="f"><h2 style="margin:0">${esc(title)}</h2>`+fields.map(f=>{
     const v=init&&init[f.k]!=null?init[f.k]:(f.def??'');
-    if(f.type==='select')return`<label>${esc(f.label)}<select name="${f.k}">${f.opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
+    if(f.type==='select')return`<label>${esc(f.label)}<select name="${f.k}">${f.opts.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
     if(f.type==='area')return`<label>${esc(f.label)}<textarea name="${f.k}" rows="2" placeholder="${esc(f.ph||'')}">${esc(v)}</textarea></label>`;
     return`<label>${esc(f.label)}<input name="${f.k}" type="${f.type||'text'}" value="${esc(v)}" placeholder="${esc(f.ph||'')}" ${f.req?'required':''} ${f.step?`step="${f.step}"`:''}></label>`}).join('')+
     `<div class="row" style="margin-top:16px"><button type="button" class="alt" id="cx">Cancel</button><span class="sp"></span><button type="submit">Save</button></div></form>`;
@@ -158,7 +158,7 @@ const myVitals=()=>S.vitals.filter(v=>v.pid===S.cur).sort((a,b)=>b.date.localeCo
 function chart(vs){const pts=vs.filter(v=>v.sys&&v.dia).slice(0,14).reverse();if(pts.length<2)return'<p class="muted">Log at least 2 BP readings to see a trend.</p>';
   const W=300,H=120,mn=50,mx=200,x=i=>10+i*(W-20)/(pts.length-1),y=v=>H-10-(v-mn)/(mx-mn)*(H-20);
   const line=(k,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${pts.map((p,i)=>x(i)+','+y(p[k])).join(' ')}"/>`+pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[k])}" r="3" fill="${c}"/>`).join('');
-  return`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Blood pressure trend"><line x1="10" x2="${W-10}" y1="${y(140)}" y2="${y(140)}" stroke="#f59e0b" stroke-dasharray="4"/>${line('sys','#0f766e')}${line('dia','#6366f1')}</svg><p class="muted">● top (systolic) &nbsp; <span style="color:#6366f1">●</span> bottom (diastolic) &nbsp; dashed = 140</p>`}
+  return`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Blood pressure trend"><line x1="10" x2="${W-10}" y1="${y(140)}" y2="${y(140)}" stroke="#f59e0b" stroke-dasharray="4"/>${line('sys','#0f766e')}${line('dia','#6366f1')}</svg><p class="muted"><span style="color:#0f766e">● top (systolic)</span> &nbsp; <span style="color:#6366f1">● bottom (diastolic)</span> &nbsp; <span>dashed = 140</span></p>`}
 
 /* ---------- visits & tasks ---------- */
 function visitForm(v){openForm(v?'Edit visit':'Add doctor visit',[{k:'date',label:'Date',type:'date',req:1},{k:'time',label:'Time',type:'time'},{k:'doctor',label:'Doctor / hospital',req:1},{k:'reason',label:'Reason',ph:'Routine check, tests…'},{k:'place',label:'Address / map link'}],v||{date:dk()},o=>{if(v)Object.assign(v,o);else S.visits.push({id:uid(),pid:S.cur,done:false,...o})})}
@@ -188,7 +188,7 @@ function vToday(){const p=P(),ds=doses(),done=ds.filter(d=>d.done).length,first=
    <div class="stat"><b>${nv?Math.max(0,daysBetween(dk(),nv.date))+'d':'–'}</b><span class="muted">next visit</span></div></div>
   ${al.length?al.map(a=>`<div class="alert ${a[0]}">${a[1]}</div>`).join(''):'<div class="alert ok">All good right now. 🌿</div>'}
   <div class="card"><h2>How is ${first} today?</h2><div class="row mood">${[['😊','Good'],['😐','So-so'],['😟','Unwell']].map(m=>`<button class="${mood===m[1]?'on':''}" aria-label="${m[1]}" onclick="S.moods[S.cur+'|'+dk()]='${m[1]}';save();render()">${m[0]}</button>`).join('')}</div>
-   ${mood==='Unwell'?`<p class="alert warn" style="margin-top:10px">Marked unwell. Consider calling the doctor${P().doctorPhone?': <a href="tel:'+digits(P().doctorPhone)+'">'+esc(P().doctorPhone)+'</a>':''}.</p>`:''}</div>
+   ${mood==='Unwell'?`<p class="alert warn" style="margin-top:10px">Marked unwell. Consider calling the doctor${P().doctorPhone?': <a href="tel:'+digits(P().doctorPhone)+'">'+esc(P().doctorPhone)+'</a>':''}</p>`:''}</div>
   <div class="card"><h2>Today's medicines</h2>${ds.length?ds.map(doseHtml).join(''):'<p class="muted">No medicines added yet.</p><button class="alt" onclick="go(\'meds\')">Add medicines</button>'}</div>`}
 function doseHtml(d){const late=isLate(d);return`<div class="dose ${d.done?'done':late?'late':''}"><button class="chk" aria-label="Mark taken" onclick="toggleDose('${d.m.id}','${d.t}')">${d.done?'✓':''}</button><div class="sp"><b>${d.t} · ${esc(d.m.name)}</b><span class="muted">${esc(d.m.dose||'')} ${esc(d.m.notes||'')}</span></div>${late?'<span class="pill bad">late</span>':d.done?'<span class="pill ok">taken</span>':''}</div>`}
 
@@ -223,7 +223,7 @@ function vEmergency(){const p=P();const meds=myMeds().map(m=>m.name+(m.dose?' '+
    <div class="row"><button class="alt" onclick="window.print()">🖨 Print card</button><button class="alt" onclick="editParent()">Edit details</button></div></div>
   <div class="card noprint"><h2>Warning signs: call emergency at once</h2><p class="muted" style="margin:0">Chest pain or pressure · sudden weakness or face droop · slurred speech · severe breathlessness · fall with head injury or inability to stand · confusion · fainting.</p></div>`}
 
-function summary(){const p=P(),ds=doses(),done=ds.filter(d=>d.done).length,v=myVitals()[0],nv=nextVisit(),mood=S.moods[S.cur+'|'+dk()];
+function summaryEn(){const p=P(),ds=doses(),done=ds.filter(d=>d.done).length,v=myVitals()[0],nv=nextVisit(),mood=S.moods[S.cur+'|'+dk()];
   return`Update on ${p.name} (${fmtD(dk())})\n• Medicines: ${ds.length?done+' of '+ds.length+' taken':'none set up'}\n• Mood: ${mood||'not noted'}\n`+(v&&v.sys?`• Last BP: ${v.sys}/${v.dia} on ${fmtD(v.date)}\n`:'')+(nv?`• Next visit: ${nv.doctor}, ${fmtD(nv.date)}${nv.time?' '+nv.time:''}\n`:'')+`• Last spoke: ${S.calls[S.cur]?fmtD(S.calls[S.cur]):'not logged'}`}
 function share(){const t=summary();if(navigator.share)navigator.share({text:t}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener')}
 function vFamily(){const ts=S.tasks.filter(t=>t.pid===S.cur).sort((a,b)=>(a.done-b.done)||(a.due||'9').localeCompare(b.due||'9'));
@@ -240,7 +240,7 @@ function importData(f){if(!f)return;const r=new FileReader();r.onload=async()=>{
   for(const id in files){const b=await (await fetch(files[id])).blob();await fPut(id,b)}
   S=Object.assign(blank(),o);save();render()}catch(e){alert('That file is not a valid backup.')}};r.readAsText(f)}
 
-function sample(){const id=uid(),t=dk();S=Object.assign(blank(),{cur:id,parents:[{id,name:'Savitri Sharma',rel:'Mother',age:72,city:'Jaipur (lives alone)',phone:'+91 98765 43210',blood:'B+',allergies:'Penicillin',conditions:'Type 2 diabetes, high BP',doctorName:'Dr. Mehta',doctorPhone:'+91 99999 11111',emName:'Neighbour – Rekha aunty',emPhone:'+91 98888 22222',insurance:'Star Health – helpline 1800 425 2255'}],
+function sample(){const id=uid(),t=dk();S=Object.assign(blank(),{lang:S.lang,big:S.big,cur:id,parents:[{id,name:'Savitri Sharma',rel:'Mother',age:72,city:'Jaipur (lives alone)',phone:'+91 98765 43210',blood:'B+',allergies:'Penicillin',conditions:'Type 2 diabetes, high BP',doctorName:'Dr. Mehta',doctorPhone:'+91 99999 11111',emName:'Neighbour – Rekha aunty',emPhone:'+91 98888 22222',insurance:'Star Health – helpline 1800 425 2255'}],
   meds:[{id:uid(),pid:id,name:'Metformin',dose:'500 mg',times:['08:00','20:00'],stock:6,notes:'after food'},{id:uid(),pid:id,name:'Amlodipine',dose:'5 mg',times:['09:00'],stock:25,notes:''}],
   vitals:[150,146,142,138,135,132].map((s,i)=>{const d=new Date();d.setDate(d.getDate()-(5-i));return{id:uid(),pid:id,date:dk(d),sys:s,dia:s-55,sugar:110+i*4,sugarType:'Fasting',weight:null,note:''}}),
   visits:[(()=>{const d=new Date();d.setDate(d.getDate()+2);return{id:uid(),pid:id,date:dk(d),time:'11:00',doctor:'Dr. Mehta – City Clinic',reason:'Quarterly diabetes check',place:'',done:false}})()],
@@ -261,7 +261,7 @@ function shrink(file){return new Promise(res=>{if(!file.type.startsWith('image/'
 function recordForm(){const d=$('#dlg');
   d.innerHTML=`<form id="f"><h2 style="margin:0">Add record</h2>
   <label>Photo or PDF (on a phone you can take a photo)<input type="file" name="file" accept="image/*,application/pdf" required></label>
-  <label>Type<select name="cat">${CATS.map(c=>`<option ${c===(recCat==='All'?'Prescription':recCat)?'selected':''}>${c}</option>`).join('')}</select></label>
+  <label>Type<select name="cat">${CATS.map(c=>`<option value="${c}" ${c===(recCat==='All'?'Prescription':recCat)?'selected':''}>${c}</option>`).join('')}</select></label>
   <label>Title<input name="title" placeholder="e.g. Dr. Mehta prescription"></label>
   <label>Date<input type="date" name="date" value="${dk()}"></label>
   <label>Amount ₹ (for bills)<input type="number" name="amount" step="0.01" min="0"></label>
@@ -293,15 +293,110 @@ function vRecords(){const all=S.records.filter(r=>r.pid===S.cur).sort((a,b)=>b.d
   <p class="muted">Files are stored only on this device. Use Backup in Family to keep a copy. Avoid uploading ID or bank card numbers.</p>`}
 function hydrateThumbs(){document.querySelectorAll('img[data-rid]').forEach(async im=>{try{const b=await fGet(im.dataset.rid);if(b){im.src=URL.createObjectURL(b);im.onload=()=>URL.revokeObjectURL(im.src)}}catch(e){}})}
 
+/* ---------- Hindi (UI text is built in English, then translated after each render) ---------- */
+const H={
+"💙 Senior Care Companion":"💙 सीनियर केयर कंपैनियन","Choose parent":"माता/पिता चुनें","Language":"भाषा",
+"This app helps you stay organised. It is not medical advice. In an emergency call 112 (India).":"यह ऐप सब कुछ व्यवस्थित रखने में आपकी मदद करता है। यह चिकित्सा सलाह नहीं है। आपातकाल में 112 (भारत) पर कॉल करें।",
+"Everything is saved only on this device.":"सारा डेटा सिर्फ़ इसी डिवाइस पर सेव रहता है।",
+"Today":"आज","Medicines":"दवाइयाँ","Health":"सेहत","Visits":"डॉक्टर","Records":"रिकॉर्ड","Emergency":"आपातकाल","Family":"परिवार",
+"Care for your parents, even from far away 💙":"दूर रहकर भी माता-पिता की देखभाल करें 💙",
+"Track medicines, health readings and doctor visits, share updates with siblings, and keep an emergency card ready.":"दवाइयाँ, सेहत की रीडिंग और डॉक्टर की मुलाक़ातें ट्रैक करें, भाई-बहनों को अपडेट भेजें, और आपातकालीन कार्ड तैयार रखें।",
+"Add your first parent":"पहले माता/पिता को जोड़ें","Try with sample data":"नमूना डेटा के साथ आज़माएँ",
+"Add a parent":"माता/पिता जोड़ें","Edit details":"जानकारी बदलें","Name":"नाम","Relation":"रिश्ता","Age":"उम्र","City / living with":"शहर / किसके साथ रहते हैं","Their phone":"उनका फ़ोन",
+"Blood group":"ब्लड ग्रुप","Allergies":"एलर्जी","Health conditions":"स्वास्थ्य समस्याएँ","Family doctor":"फ़ैमिली डॉक्टर","Doctor phone":"डॉक्टर का फ़ोन",
+"Nearby emergency contact (neighbour / relative)":"पास में आपातकालीन संपर्क (पड़ोसी / रिश्तेदार)","Health insurance (insurer + helpline only)":"हेल्थ इंश्योरेंस (सिर्फ़ कंपनी का नाम + हेल्पलाइन)",
+"e.g. B+":"जैसे B+",'Medicines / food, or "None known"':'दवा / खाने की, या "कोई नहीं पता"',"e.g. Diabetes, high BP":"जैसे डायबिटीज़, हाई बीपी","Do not enter card or bank details":"कार्ड या बैंक की जानकारी न डालें",
+"Mother":"माँ","Father":"पिता","Mother-in-law":"सास","Father-in-law":"ससुर","Grandmother":"दादी / नानी","Grandfather":"दादा / नाना","Other":"अन्य",
+"Cancel":"रद्द करें","Save":"सेव करें","Saving…":"सेव हो रहा है…","Edit":"बदलें","Remove":"हटाएँ","Delete":"मिटाएँ","Open":"खोलें","Close":"बंद करें","Download":"डाउनलोड","Copy":"कॉपी","Done":"हो गया","Undo":"वापस",
+"📞 Call":"📞 फ़ोन करें","💬 WhatsApp":"💬 व्हाट्सऐप","✅ I spoke today":"✅ आज बात हुई","Spoke today ✔":"आज बात हुई ✔","Call not logged yet":"अभी तक कोई कॉल दर्ज नहीं",
+"doses today":"आज की खुराक","7-day on time":"7 दिन समय पर","next visit":"अगली मुलाक़ात",
+"All good right now. 🌿":"अभी सब ठीक है। 🌿","Good":"अच्छा","So-so":"ठीक-ठाक","Unwell":"तबीयत ठीक नहीं",
+"Marked unwell. Consider calling the doctor":"तबीयत ठीक नहीं दर्ज की गई है। डॉक्टर को फ़ोन करने पर विचार करें",
+"Today's medicines":"आज की दवाइयाँ","No medicines added yet.":"अभी कोई दवा नहीं जोड़ी गई।","Add medicines":"दवाइयाँ जोड़ें","late":"देर","taken":"ली गई","Mark taken":"ली गई चिह्नित करें",
+"No call logged yet. A short daily call matters more than any gadget.":"अभी तक कोई कॉल दर्ज नहीं। रोज़ की छोटी-सी बात किसी भी गैजेट से ज़्यादा मायने रखती है।",
+"+ Add":"+ जोड़ें","+ Task":"+ काम","+ Upload":"+ अपलोड","+ Log reading":"+ रीडिंग दर्ज करें","+ Refilled":"+ दवा आई","+ Add another parent":"+ एक और माता/पिता जोड़ें",
+"Edit medicine":"दवा बदलें","Add medicine":"दवा जोड़ें","Medicine name":"दवा का नाम","Dose":"खुराक","Times (24h, comma separated)":"समय (24 घंटे, कॉमा से अलग करें)","Tablets left at home":"घर में बची गोलियाँ","Notes":"टिप्पणी","Note":"टिप्पणी",
+"e.g. 1 tablet / 5 ml":"जैसे 1 गोली / 5 ml","08:00, 21:00":"08:00, 21:00","e.g. after food":"जैसे खाने के बाद","Please type times like 08:00, 21:00":"कृपया समय ऐसे लिखें: 08:00, 21:00",
+"How many tablets were added?":"कितनी गोलियाँ आईं?","Remove this medicine?":"इस दवा को हटाएँ?",
+"No medicines yet. Add each tablet with its timings and we will remind you when doses are missed or stock runs low.":"अभी कोई दवा नहीं। हर दवा को उसके समय के साथ जोड़ें; खुराक छूटने या स्टॉक कम होने पर हम बता देंगे।",
+"Health log":"सेहत की डायरी","Blood pressure trend":"ब्लड प्रेशर का रुझान","Log at least 2 BP readings to see a trend.":"रुझान देखने के लिए कम से कम 2 बीपी रीडिंग दर्ज करें।",
+"● top (systolic)":"● ऊपर वाला (सिस्टोलिक)","● bottom (diastolic)":"● नीचे वाला (डायस्टोलिक)","dashed = 140":"बिंदीदार रेखा = 140",
+"Log health reading":"सेहत की रीडिंग दर्ज करें","Date":"तारीख़","BP top number (systolic)":"बीपी ऊपर वाला नंबर (सिस्टोलिक)","BP bottom number (diastolic)":"बीपी नीचे वाला नंबर (डायस्टोलिक)","Sugar (mg/dL)":"शुगर (mg/dL)","Sugar taken":"शुगर कब ली",
+"Weight (kg)":"वज़न (किलो)","Fasting":"खाली पेट","After meal":"खाने के बाद","Random":"कभी भी","e.g. felt dizzy in the morning":"जैसे सुबह चक्कर आया","Enter at least one reading":"कम से कम एक रीडिंग डालें",
+"Delete this reading?":"यह रीडिंग मिटाएँ?","Show less":"कम दिखाएँ","No readings yet. Log BP, sugar or weight after each check.":"अभी कोई रीडिंग नहीं। हर जाँच के बाद बीपी, शुगर या वज़न दर्ज करें।",
+"Very high – contact the doctor now; emergency if chest pain, breathlessness or weakness":"बहुत ज़्यादा – अभी डॉक्टर से संपर्क करें; सीने में दर्द, साँस फूलने या कमज़ोरी हो तो आपातकाल है",
+"Higher than usual – tell the doctor":"सामान्य से ज़्यादा – डॉक्टर को बताएँ","Low – check for dizziness; tell the doctor":"कम – देखें कि चक्कर तो नहीं आ रहे; डॉक्टर को बताएँ",
+"Very high":"बहुत ज़्यादा","Higher than usual":"सामान्य से ज़्यादा","Low":"कम","In a usual range":"सामान्य सीमा में","Low sugar":"शुगर कम","Fasting sugar above usual":"खाली पेट शुगर ज़्यादा","High sugar":"शुगर ज़्यादा","A little high":"थोड़ा ज़्यादा",
+"Delete this visit?":"यह मुलाक़ात मिटाएँ?","Doctor visits":"डॉक्टर से मुलाक़ात","Upcoming":"आने वाली","Nothing scheduled.":"कुछ तय नहीं है।","Past":"पिछली","map":"नक्शा","Before each visit":"हर मुलाक़ात से पहले",
+"Bring the medicine strips, the last reports and the health log. Note any dizziness, falls, sleep or appetite changes to tell the doctor.":"दवाइयों के पत्ते, पिछली रिपोर्टें और सेहत की डायरी साथ ले जाएँ। चक्कर, गिरना, नींद या भूख में बदलाव डॉक्टर को बताने के लिए लिख लें।",
+"Edit visit":"मुलाक़ात बदलें","Add doctor visit":"डॉक्टर से मुलाक़ात जोड़ें","Time":"समय","Doctor / hospital":"डॉक्टर / अस्पताल","Reason":"कारण","Address / map link":"पता / नक्शे का लिंक","Routine check, tests…":"नियमित जाँच, टेस्ट…",
+"Add family task":"परिवार का काम जोड़ें","What needs doing?":"क्या करना है?","Who will do it?":"कौन करेगा?","Due date":"अंतिम तिथि","e.g. Refill BP tablets":"जैसे बीपी की गोलियाँ मँगवाना","Sibling / relative name":"भाई-बहन / रिश्तेदार का नाम",
+"🚑 Emergency card":"🚑 आपातकालीन कार्ड","Conditions":"बीमारियाँ","Doctor":"डॉक्टर","Nearby contact":"पास का संपर्क","Insurance":"इंश्योरेंस","Phone":"फ़ोन","Quick calls":"तुरंत कॉल",
+"🚨 112 Emergency":"🚨 112 आपातकाल","🚑 108 Ambulance":"🚑 108 एम्बुलेंस","📞 Doctor":"📞 डॉक्टर","📞 Nearby contact":"📞 पास का संपर्क",
+"112 and 108 are India numbers. Save the address of the nearest hospital on the card above.":"112 और 108 भारत के नंबर हैं। सबसे नज़दीकी अस्पताल का पता ऊपर के कार्ड में लिख लें।",
+"🖨 Print card":"🖨 कार्ड प्रिंट करें","Warning signs: call emergency at once":"ख़तरे के संकेत: तुरंत आपातकालीन सेवा को फ़ोन करें",
+"Chest pain or pressure · sudden weakness or face droop · slurred speech · severe breathlessness · fall with head injury or inability to stand · confusion · fainting.":"सीने में दर्द या दबाव · अचानक कमज़ोरी या चेहरा टेढ़ा होना · बोलने में लड़खड़ाहट · बहुत तेज़ साँस फूलना · गिरने पर सिर में चोट या खड़े न हो पाना · भ्रम · बेहोशी।",
+"Share today's update":"आज की ताज़ा जानकारी भेजें","📤 Send to family":"📤 परिवार को भेजें","Copied":"कॉपी हो गया","Who is doing what":"कौन क्या कर रहा है","Split the load between siblings: refills, hospital visits, grocery, weekly calls.":"भाई-बहनों में काम बाँटें: दवा मँगवाना, अस्पताल ले जाना, राशन, हफ़्ते की कॉल।",
+"Toggle done":"हो गया चिह्नित करें","Delete task":"काम मिटाएँ","Delete reading":"रीडिंग मिटाएँ","Delete visit":"मुलाक़ात मिटाएँ","Settings":"सेटिंग्स","Bigger text":"बड़े अक्षर","Normal text":"सामान्य अक्षर","Backup":"बैकअप","Restore":"रिस्टोर",
+"Data lives only in this browser. Use Backup to keep a copy or move to a new phone.":"डेटा सिर्फ़ इसी ब्राउज़र में रहता है। कॉपी रखने या नए फ़ोन में ले जाने के लिए बैकअप इस्तेमाल करें।",
+"That file is not a valid backup.":"यह फ़ाइल सही बैकअप नहीं है।","Replace current data with this backup?":"मौजूदा डेटा को इस बैकअप से बदलें?","Could not save: storage is full or blocked.":"सेव नहीं हो सका: स्टोरेज भरा है या बंद है।",
+"All":"सभी","Prescription":"पर्चा (प्रिस्क्रिप्शन)","Medical bill":"मेडिकल बिल","Lab report":"लैब रिपोर्ट","Scan / X-ray":"स्कैन / एक्स-रे","Discharge summary":"डिस्चार्ज सारांश",
+"Add record":"रिकॉर्ड जोड़ें","Photo or PDF (on a phone you can take a photo)":"फ़ोटो या PDF (फ़ोन पर फ़ोटो खींच सकते हैं)","Type":"प्रकार","Title":"शीर्षक","Amount ₹ (for bills)":"राशि ₹ (बिल के लिए)","e.g. Dr. Mehta prescription":"जैसे डॉ. मेहता का पर्चा",
+"Please choose a file":"कृपया फ़ाइल चुनें","Only photos and PDF files are supported":"सिर्फ़ फ़ोटो और PDF फ़ाइलें चलेंगी","File is over 15 MB. Please choose a smaller one.":"फ़ाइल 15 MB से बड़ी है। कृपया छोटी फ़ाइल चुनें।","File not found on this device":"यह फ़ाइल इस डिवाइस पर नहीं मिली",
+"Delete this record permanently?":"यह रिकॉर्ड हमेशा के लिए मिटाएँ?","Total of amounts shown:":"दिखाई गई राशि का कुल योग:",
+"No records yet. Upload prescriptions, bills and reports so they are all in one place, even when you are far away.":"अभी कोई रिकॉर्ड नहीं। पर्चे, बिल और रिपोर्टें अपलोड करें ताकि सब एक जगह रहे, चाहे आप दूर हों।",
+"Files are stored only on this device. Use Backup in Family to keep a copy. Avoid uploading ID or bank card numbers.":"फ़ाइलें सिर्फ़ इसी डिवाइस पर रहती हैं। कॉपी रखने के लिए परिवार में बैकअप इस्तेमाल करें। पहचान-पत्र या बैंक कार्ड के नंबर अपलोड न करें।"
+};
+const R=[
+ [/^(.+) \((\d\d:\d\d)\) not marked as taken yet – call (.+) to check\.$/,(a,b,c)=>`${a} (${b}) अभी तक ली गई चिह्नित नहीं है – ${c} को फ़ोन करके पूछें।`],
+ [/^(.+): only (\d+) left \(about (\d+) days?\)\. Order a refill\.$/,(a,b,c)=>`${a}: सिर्फ़ ${b} बची हैं (लगभग ${c} दिन)। दवा मँगवा लें।`],
+ [/^You last spoke (\d+) days ago\.$/,n=>`आपकी आख़िरी बात ${n} दिन पहले हुई थी।`],
+ [/^Last BP (\d+)\/(\d+): (.+)\.$/,(a,b,c)=>`पिछला बीपी ${a}/${b}: ${T(c)}।`],
+ [/^Doctor visit (today|tomorrow|in 2 days): (.+?)(?: at (\d\d:\d\d))?\.$/,(w,d,t)=>`डॉक्टर से मुलाक़ात ${({today:'आज','tomorrow':'कल','in 2 days':'2 दिन में'})[w]}: ${d}${t?' ('+t+' बजे)':''}।`],
+ [/^Last spoke: (.+)$/,d=>`आख़िरी बात: ${d}`],
+ [/^How is (.+) today\?$/,n=>`${n} आज कैसे हैं?`],
+ [/^Marked unwell\. Consider calling the doctor(:?)$/,c=>`तबीयत ठीक नहीं दर्ज की गई है। डॉक्टर को फ़ोन करने पर विचार करें${c}`],
+ [/^Delete (.+) and ALL their records\? This cannot be undone\.$/,n=>`${n} और उनके सारे रिकॉर्ड मिटाएँ? इसे वापस नहीं लाया जा सकता।`],
+ [/^Delete (.+)$/,n=>`${n} को मिटाएँ`],
+ [/^Show all (\d+)$/,n=>`सभी ${n} दिखाएँ`],
+ [/^BP (\d+)\/(\d+)$/,(a,b)=>`बीपी ${a}/${b}`],
+ [/^Sugar (\d+) \((.+)\)$/,(a,b)=>`शुगर ${a} (${T(b)})`],
+ [/^Weight (.+) kg$/,w=>`वज़न ${w} किलो`],
+ [/^(\d+)d$/,n=>`${n} दिन`],
+ [/^(\d+) yrs$/,n=>`${n} वर्ष`],
+ [/^(Mother|Father|Mother-in-law|Father-in-law|Grandmother|Grandfather|Other)( · [\s\S]+)?$/,(r,c)=>T(r)+(c||'')],
+ [/^(\d+) left · ~(\d+)d$/,(a,b)=>`${a} बची · ~${b} दिन`],
+ [/^Flags are general guides only\. Follow the doctor's advice for (.+)'s own targets\.$/,n=>`ये निशान सिर्फ़ सामान्य संकेत हैं। ${n} के लिए डॉक्टर की बताई सीमाएँ ही मानें।`],
+ [/^across (\d+) bills?\. Handy for insurance claims and tax\.$/,n=>`${n} बिल में। बीमा क्लेम और टैक्स में काम आएगा।`],
+ [/^Could not save the file on this device \(([\s\S]*)\)$/,e=>`फ़ाइल इस डिवाइस पर सेव नहीं हो सकी (${e})`],
+ [/^(Unassigned|👤 .+?)(?: · due (.+))?$/,(a,d)=>(a==='Unassigned'?'किसी को नहीं सौंपा':a)+(d?' · अंतिम तिथि '+d:'')]
+];
+function T(s){if(S.lang!=='hi')return s;const k=s.trim();if(!k)return s;let r=H[k];
+  if(r===undefined)for(const[re,f]of R){const m=k.match(re);if(m){r=f(...m.slice(1));break}}
+  return r===undefined?s:s.match(/^\s*/)[0]+r+s.match(/\s*$/)[0]}
+function tr(root){if(S.lang!=='hi')return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/^(TEXTAREA|SCRIPT|STYLE)$/.test(n.parentNode.nodeName)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}),ns=[];
+  while(w.nextNode())ns.push(w.currentNode);ns.forEach(n=>{const v=T(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v});
+  root.querySelectorAll('[placeholder],[aria-label]').forEach(e=>['placeholder','aria-label'].forEach(a=>{if(e.hasAttribute(a))e.setAttribute(a,T(e.getAttribute(a)))}))}
+const _sm=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){tr(this);_sm.call(this)};
+const _al=window.alert.bind(window),_cf=window.confirm.bind(window),_pr=window.prompt.bind(window);
+window.alert=m=>_al(T(String(m)));window.confirm=m=>_cf(T(String(m)));window.prompt=(m,d)=>_pr(T(String(m)),d);
+function summaryHi(){const p=P(),ds=doses(),done=ds.filter(d=>d.done).length,v=myVitals()[0],nv=nextVisit(),mood=S.moods[S.cur+'|'+dk()];
+  return`${p.name} की ताज़ा जानकारी (${fmtD(dk())})\n• दवाइयाँ: ${ds.length?ds.length+' में से '+done+' ली गईं':'अभी जोड़ी नहीं गईं'}\n• हाल: ${mood?T(mood):'दर्ज नहीं'}\n`+(v&&v.sys?`• पिछला बीपी: ${v.sys}/${v.dia} (${fmtD(v.date)})\n`:'')+(nv?`• अगली मुलाक़ात: ${nv.doctor}, ${fmtD(nv.date)}${nv.time?' '+nv.time:''}\n`:'')+`• आख़िरी बात: ${S.calls[S.cur]?fmtD(S.calls[S.cur]):'दर्ज नहीं'}`}
+function summary(){return S.lang==='hi'?summaryHi():summaryEn()}
+
 /* ---------- shell ---------- */
 function go(v){view=v;render();window.scrollTo(0,0)}
-function render(){document.body.classList.toggle('big',!!S.big);
+function render(){document.body.classList.toggle('big',!!S.big);document.documentElement.lang=S.lang==='hi'?'hi':'en';
+  document.querySelector('header h1').textContent='💙 Senior Care Companion';$('#lang').textContent=S.lang==='hi'?'English':'हिन्दी';
+  document.querySelector('.disc').innerHTML='This app helps you stay organised. It is not medical advice. In an emergency call 112 (India).<br>Everything is saved only on this device.';
   const sel=$('#who');sel.style.display=S.parents.length?'':'none';sel.innerHTML=S.parents.map(p=>`<option value="${p.id}" ${p.id===S.cur?'selected':''}>${esc(p.name)}</option>`).join('');
   $('#nav').innerHTML=TABS.map(t=>`<button class="${view===t[0]?'on':''}" onclick="go('${t[0]}')"><span>${t[1]}</span>${t[2]}</button>`).join('');
   if(!P()){$('#nav').parentElement.style.display='none';$('#app').innerHTML=`<div class="card empty"><h2>Care for your parents, even from far away 💙</h2><p>Track medicines, health readings and doctor visits, share updates with siblings, and keep an emergency card ready.</p>
-   <button onclick="addParent()">Add your first parent</button> <button class="alt" onclick="sample()">Try with sample data</button></div>`;return}
+   <button onclick="addParent()">Add your first parent</button> <button class="alt" onclick="sample()">Try with sample data</button></div>`;tr(document.body);return}
   $('#nav').parentElement.style.display='';
-  $('#app').innerHTML=({today:vToday,meds:vMeds,health:vHealth,visits:vVisits,records:vRecords,emergency:vEmergency,family:vFamily})[view]();hydrateThumbs()}
+  $('#app').innerHTML=({today:vToday,meds:vMeds,health:vHealth,visits:vVisits,records:vRecords,emergency:vEmergency,family:vFamily})[view]();hydrateThumbs();tr(document.body)}
+$('#lang').onclick=()=>{S.lang=S.lang==='hi'?'en':'hi';save();render()};
 $('#who').onchange=e=>{S.cur=e.target.value;save();render()};
 setInterval(()=>{if(!$('#dlg').open&&view==='today')render()},60000);
 render();
